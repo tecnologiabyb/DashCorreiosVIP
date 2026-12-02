@@ -1,5 +1,6 @@
 import type { DateRange, GoogleCampaignRow, GoogleData, GoogleGroup, GoogleTotals, VideoRow } from './types';
 import { campaignFilter } from './filter';
+import { unstable_cache } from 'next/cache';
 
 const API = 'https://googleads.googleapis.com/v23';
 
@@ -28,7 +29,7 @@ async function accessToken(): Promise<string> {
   return json.access_token;
 }
 
-async function search(query: string): Promise<any[]> {
+async function searchLive(query: string): Promise<any[]> {
   const customer = process.env.GOOGLE_ADS_CUSTOMER_ID?.replace(/-/g, '');
   const login = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID?.replace(/-/g, '');
   const devToken = process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
@@ -56,6 +57,10 @@ async function search(query: string): Promise<any[]> {
   } while (pageToken);
   return rows;
 }
+
+// A cota diária do developer token é dividida entre todas as dashes da BYB:
+// cada consulta fica guardada por 30 min no cache do Next (vale para todas as instâncias na Vercel).
+const search = unstable_cache(searchLive, ['google-ads', process.env.GOOGLE_ADS_CUSTOMER_ID ?? ''], { revalidate: 1800 });
 
 const num = (v: unknown) => parseFloat(String(v ?? 0)) || 0;
 const between = (r: DateRange) => `segments.date BETWEEN '${r.start}' AND '${r.end}'`;
